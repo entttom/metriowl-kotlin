@@ -242,8 +242,8 @@ private fun Overlays(options: MessengerOptions, reduceMotion: Boolean, dismissed
 @Composable
 internal fun SpeechBubble(title: String, text: String, count: Int, onOpen: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
-        modifier.widthIn(max = 340.dp).shadow(10.dp, BUBBLE_SHAPE),
-        shape = BUBBLE_SHAPE, color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier.widthIn(max = 340.dp),
+        shape = BUBBLE_SHAPE, shadowElevation = 6.dp, color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(verticalAlignment = Alignment.Top) {

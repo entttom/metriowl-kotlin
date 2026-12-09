@@ -1,83 +1,114 @@
-![Aptabase](https://aptabase.com/og.png)
+# MetriOwl SDK for Android
 
-# Kotlin SDK for Aptabase
+Analytics and in-app support for apps that use a [MetriOwl](https://metriowl.com) server. Fork of
+[aptabase-kotlin](https://github.com/aptabase/aptabase-kotlin) (MIT). minSdk 26, Kotlin, Jetpack Compose (Material 3).
 
-Instrument your apps with Aptabase, an Open Source, Privacy-First and, Simple Analytics for Mobile, Desktop and, Web Apps.
+| Module | Artifact | What it does |
+| --- | --- | --- |
+| `metriowl` | `com.github.entttom.metriowl-kotlin:metriowl` | Events and error reports (Aptabase-compatible) |
+| `metriowl-support` | `…:metriowl-support` | Support client without UI: conversations, photos, announcements, push token |
+| `metriowl-support-ui` | `…:metriowl-support-ui` | Compose screens, bubble, announcements, pre-prompt for notifications |
 
-## Setup
+## Install (JitPack)
 
-Add the JitPack repository in `settings.gradle.kts` file:
+```groovy
+// settings.gradle
+dependencyResolutionManagement { repositories { google(); mavenCentral(); maven { url 'https://jitpack.io' } } }
+
+// app/build.gradle
+dependencies {
+    implementation 'com.github.entttom.metriowl-kotlin:metriowl:0.1.0'             // analytics only
+    implementation 'com.github.entttom.metriowl-kotlin:metriowl-support:0.1.0'     // + support client
+    implementation 'com.github.entttom.metriowl-kotlin:metriowl-support-ui:0.1.0'  // + Compose UI
+}
+```
+
+`metriowl-support-ui` needs `compileSdk 37.2` or newer (Compose 1.13).
+
+## Analytics
 
 ```kotlin
-dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
-        maven { url = uri("https://www.jitpack.io") } // JitPack repository
+class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        MetriOwl.instance.initialize(this, "A-SH-YOURAPPKEY", InitOptions(host = "https://app.example.com"))
+        MetriOwl.instance.trackEvent("app_started")
+    }
+}
+MetriOwl.instance.trackEvent("button_tapped", mapOf("screen" to "home"))
+MetriOwl.instance.trackError(exception)
+```
+
+Events are sent in batches (at most 25 per request); 5xx and network errors are retried, 4xx are not. A session ends after one
+hour. The installation ID is stored exactly where the Aptabase SDK keeps it, so an app that switches from Aptabase keeps its
+installations.
+
+## Support client
+
+```kotlin
+val support = MetriOwl.instance.support
+val result = support.createConversation(NewConversationDraft(ConversationCategory.Bug, "It crashes", "Crash on start"))
+// Sent(conversation) or Queued(pending): offline messages are kept and sent later with the same Idempotency-Key
+support.send(MessageDraft("More details", listOf(DraftImage(jpegBytes, redactions))), conversationId)
+```
+
+Errors are typed (`SupportError.Api`, `Transport`, `InvalidImage`, …). 429 answers pause the queue until `Retry-After`.
+
+## Compose UI
+
+```kotlin
+setContent {
+    MetriOwlTheme {                       // Automatic, Light or Dark: MetriOwlUi.appearance
+        MetriOwlMessenger(MessengerOptions(shakeToReport = true, screenshotPrompt = true, crashFollowUp = true)) {
+            MyApp()
+        }
     }
 }
 ```
 
-Add the dependency to your module-level `build.gradle.kts` file:
+* Speech bubble for new replies, animated chat window (a cross-fade instead of the spring when animations are off)
+* Help & Feedback: several conversations, photos with cover-up editor, list and conversation side by side from 600 dp
+* One-time announcement popup with call to action; the receipt is sent once
+* Shake (accelerometer), screenshot (Android 14+, `DETECT_SCREEN_CAPTURE`, attaches a picture of your window) and a follow-up
+  after a crash on the next start; the team can switch each off in MetriOwl
+* German and English; `MetriOwlUi.appearance` overrides light/dark for the SDK screens
+
+### Notifications (FCM)
+
+The SDK has no Firebase dependency. Forward three calls:
 
 ```kotlin
-    implementation("com.github.aptabase:aptabase-kotlin:0.1.0")
-```
-
-> [!NOTE]
-> Starting with `0.1.0` the library is compiled against API level 37 (Android 17) and depends on Kotlin stdlib 2.2.
-> Your app still only needs `minSdk` 16 or higher, and Kotlin 1.9 or newer; it does not need to raise its own `compileSdk`.
-
-If you don't already have an `Application` class, create one. Then, initialize the Aptabase object inside your application class:
-
-```kotlin
-private const val APTABASE_KEY = "YOUR_APP_KEY"
-// Put the app key provided by Aptabase as the value of APTABASE_KEY
-// It is a unique identifier for you application
-
-class MyApplication : Application() {
-
-   override fun onCreate() {
-      super.onCreate()
-      // Initialize Aptabase object
-      Aptabase.instance.initialize(applicationContext, APTABASE_KEY)
-      // OPTIONAL: Track app launch on startup
-      Aptabase.instance.trackEvent("app_started")
-   }
-
+class AppMessagingService : FirebaseMessagingService() {
+    override fun onNewToken(token: String) = MetriOwlPush.onNewToken(token)
+    override fun onMessageReceived(m: RemoteMessage) { if (!MetriOwlPush.onMessageReceived(m.data)) { /* your push */ } }
 }
+MetriOwlPush.onPermissionGranted = { FirebaseMessaging.getInstance().token.addOnSuccessListener { MetriOwlPush.onNewToken(it) } }
 ```
 
-You can also pass options to customize behavior:
+`MetriOwlPushPrompt(visible, onFinished)` shows the explanation before the Android 13 permission dialog. Following App Review
+guideline 5.1.1(iv) it has one neutral "Continue" button, no skip, swallows Back, and Continue opens the system dialog at once.
+After a denial it explains and links to the notification settings.
 
-```kotlin
-Aptabase.instance.initialize(applicationContext, APTABASE_KEY, InitOptions(
-    host = "https://your-self-hosted-instance.com",  // For self-hosted Aptabase
-    trackingMode = TrackingMode.asRelease,            // Force release mode
-    appVersion = "2.0.0"                              // Override the app version
-))
+## Privacy
+
+* The installation secret is encrypted with an Android Keystore key and stored in `noBackupFilesDir`: not backed up, not
+  transferred. Copy `metriowl_backup_rules.xml` / `metriowl_data_extraction_rules.xml` (shipped in `metriowl-support`) into
+  your manifest as a second line of defence.
+* Photos are re-encoded before upload: no EXIF/GPS, at most 2048 px, covered areas burnt into the pixels.
+* Diagnostics (app version, session, optional app state from `setAppStateProvider`) are sent only when the user agrees.
+* The only background request is the state read after a push; nothing is polled in the background.
+
+## Try it
+
+```
+python3 tools/mock-server/server.py        # local stand-in for the server, port 8765
+./gradlew :example:installDebug            # the emulator reaches the host as 10.0.2.2
 ```
 
-- `host` — Custom server URL for self-hosted Aptabase instances (required for `A-SH-*` app keys)
-- `trackingMode` — `TrackingMode.readFromEnvironment` (default), `TrackingMode.asDebug`, or `TrackingMode.asRelease`
-- `appVersion` — Override the app version reported with events (default: read from the app package info)
+## Develop
 
-To get your `App Key`, you can find it inside `Instructions` tab from the left side menu of the Aptabase website.
+`./gradlew build test` (JDK 17). Protocol tests use the 24 recorded fixtures of the server (`metriowl-support/src/test/resources`).
 
-## Usage
+## License
 
-You are in charge of what information is sent! Therefore, no events are tracked automatically and you must register trackers manually. To do so, simply use the `trackEvent` function provided by the `Aptabase` object:
-
-```kotlin
-// Event with no properties
-Aptabase.instance.trackEvent("event_name")
-// Event with a custom property
-Aptabase.instance.trackEvent("screen_view",
-   mapOf<String, Any>(
-      "name" to "Settings" // Only <String> and <Int> values are allowed for custom properties
-   )
-)
-```
-
-For AI/LLM integration instructions, see [llms.txt](./llms.txt)
+MIT, see [LICENSE](LICENSE).

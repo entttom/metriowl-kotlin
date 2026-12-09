@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MetriOwl Beispiel</string>
+    <string name="appearance">Darstellung</string>
+    <string name="automatic">Automatisch</string>
+    <string name="light">Hell</string>
+    <string name="dark">Dunkel</string>
+    <string name="language">Sprache</string>
+    <string name="support">Support</string>
+    <string name="help_feedback">Hilfe &amp; Feedback</string>
+    <string name="notifications">Mitteilungen</string>
+    <string name="fake_token">Einen Test-FCM-Token senden</string>
+    <string name="triggers">Auslöser ausprobieren</string>
+    <string name="simulate_screenshot">Einen Screenshot simulieren</string>
+    <string name="simulate_crash">Einen Absturz simulieren (Markierung für den nächsten Start)</string>
+    <string name="shake_hint">Gerät schütteln, um ein Problem zu melden (Emulator: Extended controls > Virtual sensors).</string>
+    <string name="analytics">Analyse</string>
+    <string name="track_event">Ein Ereignis senden</string>
+    <string name="host_hint">Mock-Server: %1$s</string>
+</resources>
