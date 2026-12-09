@@ -12,7 +12,7 @@ import org.junit.Test
 class EventAndErrorTest {
     @Test
     fun eventJsonHasTheAptabaseShape() {
-        val event = Event(1_796_810_400_000, "176681040012345678", "level_finished", testEnv(), "metriowl-kotlin@0.1.0", mapOf("score" to 42L, "name" to "x"))
+        val event = Event(1_796_810_400_000, "176681040012345678", "level_finished", testEnv(), "metriowl-kotlin@0.1.1", mapOf("score" to 42L, "name" to "x"))
         val json = event.toJson()
         assertEquals("2026-12-09T10:00:00Z", json.getString("timestamp"))
         assertEquals("176681040012345678", json.getString("sessionId"))
@@ -23,7 +23,7 @@ class EventAndErrorTest {
         assertEquals("de", system.getString("locale"))
         assertEquals("2.4.1", system.getString("appVersion"))
         assertEquals("7", system.getString("appBuildNumber"))
-        assertEquals("metriowl-kotlin@0.1.0", system.getString("sdkVersion"))
+        assertEquals("metriowl-kotlin@0.1.1", system.getString("sdkVersion"))
         assertEquals("Pixel 9", system.getString("deviceModel"))
         assertFalse(system.getBoolean("isDebug"))
         assertEquals(42, json.getJSONObject("props").getInt("score"))

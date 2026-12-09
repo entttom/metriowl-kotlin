@@ -17,9 +17,9 @@ dependencyResolutionManagement { repositories { google(); mavenCentral(); maven 
 
 // app/build.gradle
 dependencies {
-    implementation 'com.github.entttom.metriowl-kotlin:metriowl:0.1.0'             // analytics only
-    implementation 'com.github.entttom.metriowl-kotlin:metriowl-support:0.1.0'     // + support client
-    implementation 'com.github.entttom.metriowl-kotlin:metriowl-support-ui:0.1.0'  // + Compose UI
+    implementation 'com.github.entttom.metriowl-kotlin:metriowl:0.1.1'             // analytics only
+    implementation 'com.github.entttom.metriowl-kotlin:metriowl-support:0.1.1'     // + support client
+    implementation 'com.github.entttom.metriowl-kotlin:metriowl-support-ui:0.1.1'  // + Compose UI
 }
 ```
 

@@ -140,8 +140,9 @@ class MetriOwl private constructor() {
     }
 
     /**
-     * Leaves a [FatalErrorMarker] and reports the error when the app ends because of an uncaught exception, then hands
-     * over to the handler that was installed before (so Crashlytics and the system dialog keep working).
+     * Leaves a [FatalErrorMarker] when the app ends because of an uncaught exception, then hands over to the handler that
+     * was installed before (so Crashlytics and the system dialog keep working). Nothing is sent while the app dies: the
+     * next start reads the marker with [takeFatalErrorMarker] (the crash follow-up of the support UI does that).
      */
     fun installUncaughtExceptionMarker() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()

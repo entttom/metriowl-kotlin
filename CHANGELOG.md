@@ -1,3 +1,8 @@
+## 0.1.1
+
+* The "Also tell me about news" switch starts off: announcement pushes are opt-in, and the switch now shows what the server knows
+* `installUncaughtExceptionMarker` documents what it does: it leaves the marker, the next start reads it
+
 ## 0.1.0
 
 First release of the MetriOwl SDK for Android, a fork of aptabase-kotlin.

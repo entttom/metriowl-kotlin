@@ -215,7 +215,8 @@ internal fun PushSettingsSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showPrompt by remember { mutableStateOf(false) }
-    var announcementPush by remember { mutableStateOf(PushPermissionModel.preferences(context).getBoolean("announcement_push", true)) }
+    // Off until the user switches it on: the server sends announcement pushes only after this opt-in.
+    var announcementPush by remember { mutableStateOf(PushPermissionModel.preferences(context).getBoolean("announcement_push", false)) }
     LaunchedEffect(showPrompt) { PushPermissionModel.refresh(context) }
     when (PushPermissionModel.status) {
         PushStatus.Unknown -> Unit

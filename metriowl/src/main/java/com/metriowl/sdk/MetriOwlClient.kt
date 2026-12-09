@@ -129,7 +129,7 @@ internal class MetriOwlClient(
     }
 
     companion object {
-        const val SDK_VERSION = "metriowl-kotlin@0.1.0"
+        const val SDK_VERSION = "metriowl-kotlin@0.1.1"
 
         /** A session expires after one hour of inactivity. */
         val SESSION_TIMEOUT_MILLIS: Long = TimeUnit.HOURS.toMillis(1)

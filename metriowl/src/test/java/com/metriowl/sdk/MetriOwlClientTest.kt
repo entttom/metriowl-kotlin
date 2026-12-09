@@ -29,7 +29,7 @@ class MetriOwlClientTest {
         assertEquals("A-SH-KEY", call.headers["App-Key"])
         assertEquals("application/json", call.headers["Content-Type"])
         assertEquals("Android/16 de", call.headers["User-Agent"])
-        assertEquals("metriowl-kotlin@0.1.0", event.getJSONObject("systemProps").getString("sdkVersion"))
+        assertEquals("metriowl-kotlin@0.1.1", event.getJSONObject("systemProps").getString("sdkVersion"))
     }
 
     @Test
