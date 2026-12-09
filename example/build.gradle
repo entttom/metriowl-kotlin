@@ -16,8 +16,9 @@ android {
         versionCode 1
         versionName "1.0"
         // The mock server of tools/mock-server (the emulator reaches the host machine as 10.0.2.2). No real server.
-        buildConfigField "String", "METRIOWL_HOST", '"http://10.0.2.2:8765"'
-        buildConfigField "String", "METRIOWL_APP_KEY", '"A-SH-EXAMPLEKEYEXAMPLEKEY1"'
+        // Override with `-PmetriowlHost=http://10.0.2.2:4100 -PmetriowlKey=A-SH-…` to try a real server.
+        buildConfigField "String", "METRIOWL_HOST", "\"${project.findProperty('metriowlHost') ?: 'http://10.0.2.2:8765'}\""
+        buildConfigField "String", "METRIOWL_APP_KEY", "\"${project.findProperty('metriowlKey') ?: 'A-SH-EXAMPLEKEYEXAMPLEKEY1'}\""
     }
 
     buildFeatures {
