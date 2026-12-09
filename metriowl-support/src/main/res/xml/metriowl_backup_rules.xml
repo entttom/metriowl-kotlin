@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Rules for android:fullBackupContent (Android 11 and lower). Reference them from your own manifest:
+      android:fullBackupContent="@xml/metriowl_backup_rules"
+  or copy the <exclude> lines into your own rules. The SDK keeps everything in noBackupFilesDir (never backed up) and the
+  key of the installation secret in the Android Keystore (never backed up); these rules are the second line of defence.
+-->
+<full-backup-content>
+    <exclude domain="file" path="MetriOwl" />
+    <exclude domain="file" path="analytics-installation-id" />
+    <exclude domain="sharedpref" path="metriowl_support_ui.xml" />
+</full-backup-content>

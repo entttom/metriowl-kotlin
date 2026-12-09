@@ -51,6 +51,12 @@ class MetriOwl private constructor() {
     /** The id of the current analytics session, or `null` while tracking is disabled. */
     val sessionId: String? get() = clientRef.get()?.currentSessionId
 
+    /** The application context given to [initialize], or `null` before. */
+    val applicationContext: Context? get() = application
+
+    /** Whether [initialize] ran with a valid key and host. */
+    val isConfigured: Boolean get() = configurationRef.get() != null
+
     /** Whether the app has at least one visible activity. */
     val isInForeground: Boolean get() = startedActivities > 0
 
