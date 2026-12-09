@@ -89,6 +89,13 @@ MetriOwlPush.onPermissionGranted = { FirebaseMessaging.getInstance().token.addOn
 guideline 5.1.1(iv) it has one neutral "Continue" button, no skip, swallows Back, and Continue opens the system dialog at once.
 After a denial it explains and links to the notification settings.
 
+`metriowl-support-ui` declares `POST_NOTIFICATIONS` and `DETECT_SCREEN_CAPTURE`. An app without support push removes the
+first one in its own manifest:
+
+```xml
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove" />
+```
+
 ## Privacy
 
 * The installation secret is encrypted with an Android Keystore key and stored in `noBackupFilesDir`: not backed up, not
