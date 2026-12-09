@@ -7,7 +7,9 @@ description = 'MetriOwl SDK Compose UI: Help & Feedback, messenger bubble, annou
 
 android {
     namespace = 'com.metriowl.sdk.support.ui'
-    compileSdk 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         minSdk 26

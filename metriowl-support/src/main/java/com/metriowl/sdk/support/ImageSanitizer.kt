@@ -107,6 +107,42 @@ object ImageSanitizer {
     }
 
     /**
+     * Decodes [data] for display: rotated upright (EXIF orientation applied) and scaled down to at most [maxEdge] pixels.
+     * Returns null when the picture cannot be read. The editor for covering areas shows exactly this picture, so the
+     * normalized rectangles it returns match [sanitize].
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun decodeUpright(data: ByteArray, maxEdge: Int = MAX_EDGE): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxEdge) sample *= 2
+        val decoded = BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        val matrix = uprightMatrix(orientationOf(data))
+        val box = RectF(0f, 0f, decoded.width.toFloat(), decoded.height.toFloat())
+        matrix.mapRect(box)
+        if (matrix.isIdentity && max(decoded.width, decoded.height) <= maxEdge) return decoded
+        matrix.postTranslate(-box.left, -box.top)
+        val scale = min(1f, maxEdge.toFloat() / max(box.width(), box.height()))
+        matrix.postScale(scale, scale)
+        val result = Bitmap.createBitmap(max(1, (box.width() * scale).toInt()), max(1, (box.height() * scale).toInt()), Bitmap.Config.ARGB_8888)
+        Canvas(result).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(decoded, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
+        }
+        decoded.recycle()
+        return result
+    }
+
+    private fun orientationOf(data: ByteArray): Int = try {
+        ExifInterface(ByteArrayInputStream(data)).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+    } catch (_: Exception) {
+        ExifInterface.ORIENTATION_NORMAL
+    }
+
+    /**
      * The pixel rectangle that covers [rect] in a picture of [width] x [height] pixels, rounded outwards (a covered area
      * is never smaller than the one the user drew). Null for empty rectangles and those outside the picture.
      */

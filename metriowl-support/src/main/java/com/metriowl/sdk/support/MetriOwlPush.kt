@@ -26,6 +26,14 @@ object MetriOwlPush {
     /** Name of the data field (and intent extra) that carries the conversation of a push. */
     const val CONVERSATION_ID_KEY = "conversation_id"
 
+    /**
+     * Called after the user allowed notifications in the system dialog of the pre-prompt. Fetch the FCM token here and
+     * give it to [onNewToken]: the SDK has no dependency on Firebase.
+     */
+    @JvmStatic
+    @Volatile
+    var onPermissionGranted: (() -> Unit)? = null
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Sends the new FCM token to MetriOwl. Does nothing before `MetriOwl.instance.initialize(...)`. */
