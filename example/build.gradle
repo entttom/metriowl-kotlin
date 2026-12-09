@@ -1,19 +1,26 @@
 plugins {
-    id 'com.android.application'
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
-    namespace = 'com.aptabase.example'
+    namespace = 'com.metriowl.example'
     compileSdk 37
 
     defaultConfig {
-        applicationId "com.aptabase.example"
-        minSdk 16
+        applicationId "com.metriowl.example"
+        minSdk 26
         targetSdk 37
         versionCode 1
         versionName "1.0"
+        // The mock server of tools/mock-server (the emulator reaches the host machine as 10.0.2.2). No real server.
+        buildConfigField "String", "METRIOWL_HOST", '"http://10.0.2.2:8765"'
+        buildConfigField "String", "METRIOWL_APP_KEY", '"A-SH-EXAMPLEKEYEXAMPLEKEY1"'
+    }
 
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    buildFeatures {
+        compose = true
+        buildConfig = true
     }
 
     buildTypes {
@@ -23,21 +30,17 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
-    }
-    lint {
-        abortOnError = false
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 }
 
 dependencies {
-    implementation project(':aptabase')
-    implementation 'androidx.core:core-ktx:1.12.0'
-    implementation 'androidx.appcompat:appcompat:1.6.1'
-    implementation 'com.google.android.material:material:1.11.0'
-    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
-    testImplementation 'junit:junit:4.13.2'
-    androidTestImplementation 'androidx.test.ext:junit:1.1.5'
-    androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
+    implementation project(':metriowl-support-ui')
+    implementation platform(libs.compose.bom)
+    implementation libs.compose.ui
+    implementation libs.compose.material3
+    implementation libs.compose.foundation
+    implementation libs.androidx.activity.compose
+    implementation libs.androidx.core.ktx
 }

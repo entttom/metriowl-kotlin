@@ -1,0 +1,47 @@
+plugins {
+    alias(libs.plugins.android.library)
+}
+
+description = 'MetriOwl SDK core: usage events, error reports, installation identity'
+
+android {
+    namespace = 'com.metriowl.sdk'
+    compileSdk 37
+
+    defaultConfig {
+        minSdk 26
+
+        consumerProguardFiles "consumer-rules.pro"
+
+        // AGP 9 defaults minCompileSdk to compileSdk, which would force every consumer onto compileSdk 37.
+        // The library only uses APIs available since minSdk, so it does not constrain the consumer's compileSdk.
+        aarMetadata {
+            minCompileSdk = 26
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+}
+
+dependencies {
+    implementation libs.androidx.core.ktx
+
+    testImplementation libs.junit
+    testImplementation libs.json
+    testImplementation libs.robolectric
+    testImplementation libs.androidx.test.core
+}
+
+apply from: "$rootDir/gradle/publish.gradle"

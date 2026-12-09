@@ -1,0 +1,35 @@
+// Shared publishing setup of the three library modules. JitPack runs `publishToMavenLocal` and serves the result as
+// com.github.<user>.<repo>:<artifactId>:<tag>.
+apply plugin: 'maven-publish'
+
+android {
+    publishing {
+        singleVariant('release') {
+            withSourcesJar()
+        }
+    }
+}
+
+afterEvaluate {
+    publishing {
+        publications {
+            release(MavenPublication) {
+                from components.release
+                groupId = rootProject.ext.metriowlGroup
+                artifactId = project.name
+                version = rootProject.ext.metriowlVersion
+                pom {
+                    name = project.name
+                    description = project.description ?: 'MetriOwl SDK for Android'
+                    url = 'https://github.com/entttom/metriowl-kotlin'
+                    licenses {
+                        license {
+                            name = 'MIT License'
+                            url = 'https://opensource.org/licenses/MIT'
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

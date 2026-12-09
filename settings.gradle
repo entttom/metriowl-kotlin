@@ -10,9 +10,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url = uri("https://jitpack.io") }
     }
 }
-rootProject.name = "Aptabase"
-include ':aptabase'
+rootProject.name = "metriowl-kotlin"
+include ':metriowl'
+include ':metriowl-support'
+include ':metriowl-support-ui'
 include ':example'

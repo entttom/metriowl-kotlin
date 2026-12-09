@@ -1,6 +1,13 @@
-// Top-level build file where you can add configuration options common to all sub-projects/modules.
-// Kotlin is compiled by AGP's built-in Kotlin support (AGP 9+), so no separate Kotlin plugin is applied.
+// Top-level build file. Kotlin is compiled by AGP's built-in Kotlin support (AGP 9+), so no separate Kotlin plugin is
+// applied; only the Compose compiler plugin is added (its version selects the Kotlin Gradle plugin on the classpath).
 plugins {
-    id 'com.android.library' version '9.4.1' apply false
-    id 'com.android.application' version '9.4.1' apply false
+    alias(libs.plugins.android.library) apply false
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.kotlin.compose) apply false
+}
+
+// Coordinates shared by all library modules (see gradle/publish.gradle).
+ext {
+    metriowlGroup = 'com.github.entttom.metriowl-kotlin'
+    metriowlVersion = '0.1.0'
 }
