@@ -1,3 +1,7 @@
+## 0.2.0
+
+* Users can turn off shake-to-report: `SupportScreen` shows a "Shake to report a problem" switch when the app uses `MessengerOptions(shakeToReport = true)` and the team allows it; `MetriOwlShakeToggle` and `MetriOwlShakeSetting` put the same choice into your own settings
+
 ## 0.1.1
 
 * The "Also tell me about news" switch starts off: announcement pushes are opt-in, and the switch now shows what the server knows

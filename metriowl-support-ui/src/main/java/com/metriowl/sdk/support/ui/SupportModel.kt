@@ -38,6 +38,12 @@ object SupportModel {
     /** Whether the chat window of the messenger is open. */
     var isChatOpen: Boolean by mutableStateOf(false)
 
+    /** Whether the app switched shake-to-report on in its [MessengerOptions]. */
+    internal var shakeConfigured: Boolean by mutableStateOf(false)
+
+    /** Whether a shake can lead to the report offer at all (the user's own choice comes on top). */
+    internal val offersShake: Boolean get() = shakeConfigured && state?.settings?.shakeEnabled != false
+
     /** A conversation to open (tap on a notification or on the bubble). */
     var requestedConversationId: String? by mutableStateOf(null)
 

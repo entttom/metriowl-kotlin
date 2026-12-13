@@ -74,4 +74,5 @@
     <string name="metriowl_sent_by_you">You</string>
     <string name="metriowl_show_picture">Show picture</string>
     <string name="metriowl_support_unavailable">The server cannot be reached right now.</string>
+    <string name="metriowl_shake_toggle">Shake to report a problem</string>
 </resources>

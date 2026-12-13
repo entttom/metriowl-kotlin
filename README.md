@@ -17,9 +17,9 @@ dependencyResolutionManagement { repositories { google(); mavenCentral(); maven 
 
 // app/build.gradle
 dependencies {
-    implementation 'com.github.entttom.metriowl-kotlin:metriowl:0.1.1'             // analytics only
-    implementation 'com.github.entttom.metriowl-kotlin:metriowl-support:0.1.1'     // + support client
-    implementation 'com.github.entttom.metriowl-kotlin:metriowl-support-ui:0.1.1'  // + Compose UI
+    implementation 'com.github.entttom.metriowl-kotlin:metriowl:0.2.0'             // analytics only
+    implementation 'com.github.entttom.metriowl-kotlin:metriowl-support:0.2.0'     // + support client
+    implementation 'com.github.entttom.metriowl-kotlin:metriowl-support-ui:0.2.0'  // + Compose UI
 }
 ```
 
@@ -71,6 +71,8 @@ setContent {
 * One-time announcement popup with call to action; the receipt is sent once
 * Shake (accelerometer), screenshot (Android 14+, `DETECT_SCREEN_CAPTURE`, attaches a picture of your window) and a follow-up
   after a crash on the next start; the team can switch each off in MetriOwl
+* Users can turn off shake-to-report in Help & Feedback; for your own settings screen there is `MetriOwlShakeToggle()` or
+  `MetriOwlShakeSetting.setEnabled(context, false)`
 * German and English; `MetriOwlUi.appearance` overrides light/dark for the SDK screens
 
 ### Notifications (FCM)

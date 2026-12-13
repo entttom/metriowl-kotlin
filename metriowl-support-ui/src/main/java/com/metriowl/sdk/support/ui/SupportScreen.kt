@@ -131,6 +131,7 @@ private fun ConversationList(conversations: List<Conversation>, selected: String
     val pendingNew = SupportModel.pending.filter { it.conversationId == null }
     LazyColumn(modifier) {
         item { PushSettingsSection(); HorizontalDivider() }
+        if (SupportModel.offersShake) item { MetriOwlShakeToggle(); HorizontalDivider() }
         if (conversations.isEmpty() && pendingNew.isEmpty()) item {
             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(R.string.metriowl_no_conversations), style = MaterialTheme.typography.titleMedium)

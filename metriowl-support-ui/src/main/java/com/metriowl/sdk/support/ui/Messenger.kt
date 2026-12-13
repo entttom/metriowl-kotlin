@@ -82,7 +82,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Which parts of the messenger are on. The three triggers are off unless you switch them on, and the team can still
- * switch each of them off in the MetriOwl settings of the app.
+ * switch each of them off in the MetriOwl settings of the app. The user can turn off the shake offer in [SupportScreen]
+ * (see [MetriOwlShakeSetting]).
  */
 data class MessengerOptions(
     /** Show the speech bubble when the team has answered. */
@@ -143,6 +144,7 @@ fun MetriOwlMessenger(
         }
     }
 
+    LaunchedEffect(options.shakeToReport) { model.shakeConfigured = options.shakeToReport }
     LaunchedEffect(Unit) {
         model.start()
         if (options.crashFollowUp && MetriOwl.instance.isConfigured) {
@@ -164,7 +166,7 @@ fun MetriOwlMessenger(
         MetriOwl.instance.addForegroundListener(listener)
         onDispose { MetriOwl.instance.removeForegroundListener(listener) }
     }
-    val shakeOn = options.shakeToReport && settings?.shakeEnabled != false
+    val shakeOn = options.shakeToReport && settings?.shakeEnabled != false && MetriOwlShakeSetting.isEnabled(context)
     DisposableEffect(shakeOn) {
         val detector = if (shakeOn) ShakeDetector(context) { offerReport(OfferKind.Shake) } else null
         detector?.start()
