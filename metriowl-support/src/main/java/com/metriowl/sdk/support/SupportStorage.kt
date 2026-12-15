@@ -26,6 +26,8 @@ internal data class OutboxItem(
     val createdAtMillis: Long,
     val attempts: Int = 0,
     val nextAttemptAtMillis: Long? = null,
+    /** A server deadline, unlike the local backoff, also applies after reconnecting. */
+    val retryNotBeforeMillis: Long? = null,
     /** A permanent failure (4xx): never retried. */
     val failureDetail: String? = null
 ) {
@@ -49,7 +51,8 @@ internal data class OutboxItem(
         .put("images", JSONArray().also { array -> imageFiles.forEach { array.put(JSONObject().put("file", it.file).put("content_type", it.contentType)) } })
         .putOpt("announcement_id", announcementId).putOpt("receipt_kind", receiptKind)
         .put("created_at", createdAtMillis).put("attempts", attempts)
-        .putOpt("next_attempt_at", nextAttemptAtMillis).putOpt("failure_detail", failureDetail)
+        .putOpt("next_attempt_at", nextAttemptAtMillis).putOpt("retry_not_before", retryNotBeforeMillis)
+        .putOpt("failure_detail", failureDetail)
 
     companion object {
         fun fromJson(json: JSONObject): OutboxItem? {
@@ -67,6 +70,7 @@ internal data class OutboxItem(
                 announcementId = str("announcement_id"), receiptKind = str("receipt_kind"),
                 createdAtMillis = json.optLong("created_at"), attempts = json.optInt("attempts"),
                 nextAttemptAtMillis = if (json.isNull("next_attempt_at")) null else json.optLong("next_attempt_at"),
+                retryNotBeforeMillis = if (json.isNull("retry_not_before")) null else json.optLong("retry_not_before"),
                 failureDetail = str("failure_detail")
             )
         }

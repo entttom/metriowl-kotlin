@@ -52,6 +52,12 @@ internal class PickedImage(val data: ByteArray, var redactions: List<NormalizedR
     fun toDraft() = DraftImage(data, redactions)
 }
 
+/** Match the support API: a picture is valid on its own, and lengths are measured in code points. */
+internal fun hasDraftContent(body: String, images: List<PickedImage>) = body.isNotBlank() || images.isNotEmpty()
+
+internal fun String.limitCodePoints(limit: Int): String =
+    if (length <= limit || codePointCount(0, length) <= limit) this else substring(0, offsetByCodePoints(0, limit))
+
 @Composable
 internal fun categoryLabel(category: ConversationCategory): String = when (category) {
     ConversationCategory.Problem -> stringResource(R.string.metriowl_problem)

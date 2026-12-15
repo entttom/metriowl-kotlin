@@ -115,6 +115,8 @@ class SupportCenter internal constructor(
     private val _updates = MutableSharedFlow<SupportUpdate>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val registrationMutex = Mutex()
     private val outboxMutex = Mutex()
+    private val pushMutex = Mutex()
+    // Only keep outcomes for active callers. A later retry has no caller to collect its result.
     private val results = ConcurrentHashMap<String, ItemOutcome>()
 
     @Volatile private var lastStateRefresh: Instant? = null
@@ -224,27 +226,32 @@ class SupportCenter internal constructor(
         if (reason != StateRefreshReason.Manual && reason != StateRefreshReason.ChatOpen && last != null &&
             now.toEpochMilli() - last.toEpochMilli() < MINIMUM_STATE_INTERVAL_SECONDS * 1000
         ) {
+            if (foreground && reason == StateRefreshReason.Foreground) syncPushTokenIfNeeded()
             return currentState
         }
         lastStateRefresh = now
         return try {
             val etag = synchronized(this) { persistence.etag }
             val (response, api) = authenticated { api, secret -> api.state(secret, etag) }
-            if (response.status == 304) {
-                stateFailures = 0
-                return currentState
+            val state = if (response.status == 304) {
+                currentState
+            } else {
+                val updated = api.decode(response, SupportJson::state)
+                synchronized(this) {
+                    persistence.stateJson = String(response.body, Charsets.UTF_8)
+                    persistence.etag = response.header("ETag")
+                    save()
+                }
+                _state.value = updated
+                publish(SupportUpdate.State(updated))
+                updated
             }
-            val state = api.decode(response, SupportJson::state)
-            synchronized(this) {
-                persistence.stateJson = String(response.body, Charsets.UTF_8)
-                persistence.etag = response.header("ETag")
-                save()
-            }
-            _state.value = state
             stateFailures = 0
-            publish(SupportUpdate.State(state))
-            syncPushTokenIfNeeded()
-            flushOutbox()
+            // A 304 validates the cached state; it says nothing about locally queued work.
+            if (foreground) {
+                syncPushTokenIfNeeded()
+                flushOutbox()
+            }
             state
         } catch (error: CancellationException) {
             throw error
@@ -321,7 +328,7 @@ class SupportCenter internal constructor(
     internal suspend fun networkChanged(satisfied: Boolean) {
         val wasOffline = offline
         offline = !satisfied
-        if (satisfied && (wasOffline || hasPending)) flushOutbox(ignoreSchedule = true)
+        if (foreground && satisfied && (wasOffline || hasPending)) flushOutbox(ignoreSchedule = true)
     }
 
     // MARK: Conversations
@@ -339,11 +346,13 @@ class SupportCenter internal constructor(
     /** Marks the team's replies as read. */
     suspend fun markRead(conversationId: String) {
         try {
-            authenticated { api, secret -> api.markRead(conversationId, secret) }
+            val (response, api) = authenticated { api, secret -> api.markRead(conversationId, secret) }
+            api.check(response)
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            // The next state shows the conversation as unread again; nothing is lost.
+            // A failed receipt did not change the conversation. Do not trigger another reload.
+            return
         }
         synchronized(this) {
             persistence.etag = null
@@ -402,7 +411,7 @@ class SupportCenter internal constructor(
     }
 
     /** Whether anything waits to be sent. */
-    val hasPending: Boolean get() = synchronized(this) { persistence.outbox.isNotEmpty() }
+    val hasPending: Boolean get() = synchronized(this) { persistence.outbox.any { !it.isFailed } }
 
     /** Deletes a queued message (also a failed one). */
     fun discardPending(id: String) {
@@ -478,13 +487,18 @@ class SupportCenter internal constructor(
     }
 
     private suspend fun enqueueAndSend(item: OutboxItem): ItemOutcome {
-        synchronized(this) {
-            persistence.outbox.add(item)
-            save()
+        results[item.id] = ItemOutcome.Queued
+        try {
+            synchronized(this) {
+                persistence.outbox.add(item)
+                save()
+            }
+            publish(SupportUpdate.Outbox)
+            flushOutbox()
+            return results.getValue(item.id)
+        } finally {
+            results.remove(item.id)
         }
-        publish(SupportUpdate.Outbox)
-        flushOutbox(ignoreSchedule = true)
-        return results.remove(item.id) ?: ItemOutcome.Queued
     }
 
     // MARK: Outbox
@@ -496,58 +510,50 @@ class SupportCenter internal constructor(
     }
 
     private suspend fun processOutbox(ignoreSchedule: Boolean) {
-        var changed = false
-        var index = 0
         while (true) {
-            val item = synchronized(this) { persistence.outbox.getOrNull(index) } ?: break
-            if (item.isFailed) {
-                index++
-                continue
-            }
-            val next = item.nextAttemptAtMillis
-            if (!ignoreSchedule && next != null && next > clock().toEpochMilli()) break
+            val item = synchronized(this) { persistence.outbox.firstOrNull { !it.isFailed } } ?: break
+            val next = if (ignoreSchedule) item.retryNotBeforeMillis else item.nextAttemptAtMillis
+            if (next != null && next > clock().toEpochMilli()) break
             try {
                 val result = deliver(item)
-                synchronized(this) {
-                    persistence.outbox.removeAll { it.id == item.id }
-                    save()
-                }
-                item.imageFiles.forEach { storage.removeImage(it.file) }
-                results[item.id] = result
-                changed = true
+                results.replace(item.id, result)
+                discardPending(item.id)
                 (result.conversation?.id ?: result.message?.conversationId)?.let { publish(SupportUpdate.ConversationChanged(it)) }
-                publish(SupportUpdate.Outbox)
-                // `index` stays: the item was removed.
             } catch (error: CancellationException) {
                 throw error
             } catch (error: SupportError) {
-                changed = true
                 if (error.isRetryable) {
                     val attempts = item.attempts + 1
                     val wait = Backoff.outbox.delay(attempts - 1, error.retryAfter, random())
-                    synchronized(this) {
-                        persistence.outbox[persistence.outbox.indexOfFirst { it.id == item.id }.coerceAtLeast(0)] =
-                            item.copy(attempts = attempts, nextAttemptAtMillis = clock().toEpochMilli() + (wait * 1000).toLong())
-                        save()
-                    }
-                    results[item.id] = ItemOutcome.Queued
-                    publish(SupportUpdate.Outbox)
+                    val now = clock().toEpochMilli()
+                    updatePending(item.copy(
+                        attempts = attempts, nextAttemptAtMillis = now + (wait * 1000).toLong(),
+                        retryNotBeforeMillis = error.retryAfter?.let { now + (it * 1000).toLong() }
+                    ))
                     break
                 }
-                synchronized(this) {
-                    persistence.outbox.removeAll { it.id == item.id }
-                    save()
+                if (item.kind == OutboxItem.Kind.Receipt || results.replace(item.id, ItemOutcome.Failed(error)) != null) {
+                    // A withdrawn announcement needs no receipt. Immediate refusals go back to the editor.
+                    discardPending(item.id)
+                } else {
+                    // A queued message has already left the editor. Keep the failed draft visible until discarded.
+                    updatePending(item.copy(failureDetail = error.message.orEmpty()))
                 }
-                item.imageFiles.forEach { storage.removeImage(it.file) }
-                // A receipt for an unknown or withdrawn announcement has nothing to report any more.
-                // Anything else leaves the queue: the caller shows the error, nothing is retried.
-                if (item.kind != OutboxItem.Kind.Receipt) results[item.id] = ItemOutcome.Failed(error)
-                publish(SupportUpdate.Outbox)
             } catch (_: Exception) {
                 break
             }
         }
-        if (changed) publish(SupportUpdate.Outbox)
+    }
+
+    private fun updatePending(item: OutboxItem) {
+        synchronized(this) {
+            // The user can discard a message while its request is in flight.
+            val index = persistence.outbox.indexOfFirst { it.id == item.id }
+            if (index < 0) return
+            persistence.outbox[index] = item
+            save()
+        }
+        publish(SupportUpdate.Outbox)
     }
 
     private suspend fun deliver(item: OutboxItem): ItemOutcome.Sent {
@@ -617,7 +623,7 @@ class SupportCenter internal constructor(
             }
             save()
         }
-        flushOutbox(ignoreSchedule = true)
+        flushOutbox()
     }
 
     // MARK: Push token
@@ -648,16 +654,19 @@ class SupportCenter internal constructor(
         syncPushTokenIfNeeded()
     }
 
-    private suspend fun syncPushTokenIfNeeded() {
-        val snapshot = synchronized(this) { persistence.push }?.takeIf { !it.synced } ?: return
+    // Keep requests in order even when the user changes consent while the token is being sent.
+    private suspend fun syncPushTokenIfNeeded() = pushMutex.withLock {
+        val snapshot = synchronized(this) { persistence.push }?.takeIf { !it.synced } ?: return@withLock
         try {
             val (response, api) = authenticated { api, secret ->
                 api.putPushToken(snapshot.provider, snapshot.token, null, snapshot.announcements, secret)
             }
             api.check(response)
             synchronized(this) {
-                if (persistence.push?.token == snapshot.token) persistence.push = snapshot.copy(synced = true)
-                save()
+                if (persistence.push == snapshot) {
+                    persistence.push = snapshot.copy(synced = true)
+                    save()
+                }
             }
         } catch (error: CancellationException) {
             throw error
@@ -672,8 +681,10 @@ class SupportCenter internal constructor(
             persistence.push = null
             save()
         }
-        val (response, api) = authenticated { api, secret -> api.deletePushToken(secret) }
-        api.check(response)
+        pushMutex.withLock {
+            val (response, api) = authenticated { api, secret -> api.deletePushToken(secret) }
+            api.check(response)
+        }
     }
 
     // MARK: Deletion

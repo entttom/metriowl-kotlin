@@ -15,7 +15,7 @@
     <string name="metriowl_crash_title">The app ended unexpectedly</string>
     <string name="metriowl_delete">Delete</string>
     <string name="metriowl_describe_hint">Describe what happened or what you would like to see.</string>
-    <string name="metriowl_diagnostics_footer">Adds the app version, device model, system version, recent app events and errors, so that the team can find the cause faster. No contents of your account. You can switch this off.</string>
+    <string name="metriowl_diagnostics_footer">To help the team investigate, include system details, recent app events and errors, and optional app state. Platform and app version are included even when this is off.</string>
     <string name="metriowl_did_this_help">Did this help?</string>
     <string name="metriowl_done">Done</string>
     <string name="metriowl_drag_hint">Drag over anything you do not want to share, such as names or numbers. Covered areas are removed from the picture before it is sent.</string>

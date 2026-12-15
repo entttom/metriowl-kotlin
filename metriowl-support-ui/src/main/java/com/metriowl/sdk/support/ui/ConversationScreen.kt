@@ -43,7 +43,12 @@ import com.metriowl.sdk.support.MessageDraft
 import com.metriowl.sdk.support.MessageSubmission
 import com.metriowl.sdk.support.PendingMessage
 import com.metriowl.sdk.support.SupportCenter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+
+/** An acknowledgement reloads the conversation list. Do not acknowledge the same reply again on that reload. */
+internal fun Conversation.unreadReplyId(): String? =
+    if (unread > 0) messages.lastOrNull { it.author == MessageAuthor.Team }?.id else null
 
 /** One conversation: the messages, a rating after it is resolved, and the box to reply. */
 @Composable
@@ -59,14 +64,20 @@ internal fun ConversationScreen(id: String, modifier: Modifier = Modifier) {
     val listState = rememberLazyListState()
     val pending = SupportModel.pending.filter { it.conversationId == id }
 
-    LaunchedEffect(id, SupportModel.revision) {
+    val preview = SupportModel.state?.conversations?.firstOrNull { it.id == id }
+    LaunchedEffect(id, SupportModel.revision, preview) {
         try {
             conversation = center.conversation(id)
             loadError = null
-            center.markRead(id)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             loadError = e
         }
+    }
+    val unreadReplyId = conversation?.unreadReplyId()
+    LaunchedEffect(id, unreadReplyId) {
+        if (unreadReplyId != null) center.markRead(id)
     }
     LaunchedEffect(conversation?.messages?.size, pending.size) {
         val count = (conversation?.messages?.size ?: 0) + pending.size
@@ -81,7 +92,7 @@ internal fun ConversationScreen(id: String, modifier: Modifier = Modifier) {
             } else {
                 LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(current.messages, key = { it.id }) { MessageBubble(it) }
-                    items(pending, key = { "p" + it.id }) { PendingBubble(it, onDiscard = { center.discardPending(it.id); SupportModel.start() }) }
+                    items(pending, key = { "p" + it.id }) { PendingBubble(it, onDiscard = { center.discardPending(it.id) }) }
                     if (current.status == ConversationStatus.Resolved && current.rating == null) item {
                         RatingRow { rating -> scope.launch { runCatching { center.rate(id, rating); conversation = center.conversation(id) } } }
                     }
@@ -92,7 +103,7 @@ internal fun ConversationScreen(id: String, modifier: Modifier = Modifier) {
         Column(Modifier.fillMaxWidth().padding(8.dp)) {
             PickedImagesRow(images)
             Row(verticalAlignment = Alignment.Bottom) {
-                OutlinedTextField(text, { text = it.take(SupportCenter.MAX_BODY) }, Modifier.weight(1f), maxLines = 5,
+                OutlinedTextField(text, { text = it.limitCodePoints(SupportCenter.MAX_BODY) }, Modifier.weight(1f), maxLines = 5,
                     placeholder = { Text(stringResource(R.string.metriowl_message)) })
                 IconButton(
                     onClick = {
@@ -112,7 +123,7 @@ internal fun ConversationScreen(id: String, modifier: Modifier = Modifier) {
                             }
                         }
                     },
-                    enabled = !sending && text.isNotBlank()
+                    enabled = !sending && hasDraftContent(text, images)
                 ) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.metriowl_send)) }
             }
         }
@@ -145,7 +156,7 @@ private fun MessageBubble(message: Message) {
 private fun PendingBubble(item: PendingMessage, onDiscard: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
         Column(Modifier.widthIn(max = 320.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp)).padding(12.dp)) {
-            Text(item.body)
+            Text(item.body.ifBlank { stringResource(R.string.metriowl_picture) })
         }
         val failure = item.failureDetail
         Text(failure ?: stringResource(R.string.metriowl_waiting_send), Modifier.padding(6.dp), style = MaterialTheme.typography.labelSmall,

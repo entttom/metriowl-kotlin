@@ -63,11 +63,12 @@ object SupportModel {
         center.start()
         state = center.currentState
         pending = center.pendingMessages()
-        scope.launch { center.stateFlow.collect { if (it != null) state = it } }
+        // The flow also emits null when the user deletes their support data.
+        scope.launch { center.stateFlow.collect { state = it } }
         scope.launch {
             center.updates.collect { update ->
                 when (update) {
-                    is SupportUpdate.State -> state = update.state
+                    is SupportUpdate.State -> Unit // stateFlow is the single source of truth
                     SupportUpdate.Outbox -> { pending = center.pendingMessages(); revision++ }
                     is SupportUpdate.ConversationChanged -> revision++
                 }

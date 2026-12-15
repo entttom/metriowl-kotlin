@@ -158,7 +158,6 @@ fun MetriOwlMessenger(
         presentAnnouncementIfDue()
     }
     LaunchedEffect(model.state) { presentAnnouncementIfDue() }
-    LaunchedEffect(model.isChatOpen) { if (MetriOwl.instance.isConfigured) runCatching { SupportCenter.shared.setChatOpen(model.isChatOpen) } }
     DisposableEffect(Unit) {
         val listener: (Boolean) -> Unit = { foreground ->
             if (foreground) scope.launch { model.refresh(StateRefreshReason.Foreground); presentAnnouncementIfDue() }

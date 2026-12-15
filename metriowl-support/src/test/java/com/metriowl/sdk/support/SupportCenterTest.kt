@@ -1,5 +1,9 @@
 package com.metriowl.sdk.support
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -123,6 +127,50 @@ class SupportCenterTest {
     }
 
     @Test
+    fun notModifiedStillRetriesPendingMessagesAndPushWithoutChangingTheState() = runTest {
+        val clock = TestClock()
+        var online = false
+        val transport = scripted { r, _ ->
+            when {
+                r.path.endsWith("/state") -> FakeTransport.fixture(
+                    if (r.header("If-None-Match") == null) "02_state_empty" else "04_state_not_modified"
+                )
+                !online -> FakeTransport.offline()
+                r.path.endsWith("/push-token") -> FakeTransport.fixture("13_push_token_put")
+                else -> created()
+            }
+        }
+        val center = makeCenter(transport, clock = clock).center
+        val initial = center.refreshState()
+        center.registerPushToken(Placeholders.fcmToken)
+        assertTrue(center.createConversation(draft) is ConversationSubmission.Queued)
+        online = true
+        clock.advance(45)
+        assertEquals(initial, center.refreshState(StateRefreshReason.Poll))
+        assertNotNull(transport.requests("/state").last().header("If-None-Match"))
+        assertEquals(2, transport.requests("/push-token").size)
+        assertFalse(center.hasPending)
+        assertEquals(2, transport.requests("/conversations").size)
+    }
+
+    @Test
+    fun failedReadReceiptDoesNotTriggerAConversationReload() = runTest {
+        var online = false
+        val transport = scripted { _, _ ->
+            if (!online) FakeTransport.offline() else FakeTransport.fixture("23_error_rate_limited")
+        }
+        val center = makeCenter(transport).center
+        val updates = mutableListOf<SupportUpdate>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { center.updates.collect { updates.add(it) } }
+        center.markRead(Placeholders.conversation)
+        online = true
+        center.markRead(Placeholders.conversation)
+        testScheduler.runCurrent()
+        assertEquals(2, transport.requests("/read").size)
+        assertTrue(updates.isEmpty())
+    }
+
+    @Test
     fun stateIsSurvivingARestart() = runTest {
         val transport = scripted { _, _ -> HttpResponse(200, mapOf("ETag" to "\"tag-1\""), FakeTransport.fixture("03_state_with_unread_and_announcement").body) }
         val first = makeCenter(transport)
@@ -144,6 +192,33 @@ class SupportCenterTest {
         // A push may still read the state once.
         t.center.refreshState(StateRefreshReason.Manual)
         assertEquals(1, transport.requests("/state").size)
+    }
+
+    @Test
+    fun backgroundPushReadsOnlyStateAndLeavesPendingWorkForTheForeground() = runTest {
+        var online = false
+        val transport = scripted { r, _ ->
+            when {
+                !online -> FakeTransport.offline()
+                r.path.endsWith("/state") -> FakeTransport.fixture("02_state_empty")
+                r.path.endsWith("/push-token") -> FakeTransport.fixture("13_push_token_put")
+                else -> created()
+            }
+        }
+        val clock = TestClock()
+        val center = makeCenter(transport, clock = clock).center
+        center.registerPushToken(Placeholders.fcmToken)
+        center.createConversation(draft)
+        center.setForeground(false)
+        online = true
+        clock.advance(10)
+        center.refreshState()
+        assertEquals(1, transport.requests("/state").size)
+        assertEquals(1, transport.requests("/push-token").size)
+        assertTrue(center.hasPending)
+        center.setForeground(true)
+        assertFalse(center.hasPending)
+        assertEquals(2, transport.requests("/push-token").size)
     }
 
     @Test
@@ -252,6 +327,43 @@ class SupportCenterTest {
     }
 
     @Test
+    fun reconnectAndNewSubmissionsDoNotBypassRetryAfterEvenAfterARestart() = runTest {
+        val clock = TestClock()
+        var limited = true
+        val transport = scripted { _, _ -> if (limited) FakeTransport.fixture("23_error_rate_limited") else created() }
+        val first = makeCenter(transport, clock = clock)
+        first.center.createConversation(draft)
+        val key = transport.requests("/conversations").single().header("Idempotency-Key")
+        limited = false
+        val center = makeCenter(transport, first.secrets, first.directory, clock).center
+        clock.advance(36)
+        center.networkChanged(satisfied = true)
+        assertTrue(center.createConversation(draft) is ConversationSubmission.Queued)
+        assertEquals(1, transport.requests("/conversations").size)
+        clock.advance(1)
+        center.flushOutbox()
+        assertEquals(3, transport.requests("/conversations").size)
+        assertEquals(key, transport.requests("/conversations")[1].header("Idempotency-Key"))
+        assertFalse(center.hasPending)
+    }
+
+    @Test
+    fun discardWhileRetryingDoesNotReplaceTheNextMessage() = runTest {
+        lateinit var center: SupportCenter
+        var discard = false
+        val transport = scripted { _, _ ->
+            if (discard) center.discardPending(center.pendingMessages().first().id)
+            FakeTransport.offline()
+        }
+        center = makeCenter(transport).center
+        center.send(MessageDraft("one"), Placeholders.conversation)
+        center.send(MessageDraft("two"), Placeholders.conversation)
+        discard = true
+        center.networkChanged(satisfied = true)
+        assertEquals(listOf("two"), center.pendingMessages().map { it.body })
+    }
+
+    @Test
     fun permanentRefusalIsReportedAndNotRetried() = runTest {
         val transport = scripted { _, _ -> FakeTransport.fixture("21_error_invalid_category") }
         val t = makeCenter(transport)
@@ -264,6 +376,27 @@ class SupportCenterTest {
         assertFalse(t.center.hasPending)
         t.center.flushOutbox(ignoreSchedule = true)
         assertEquals(1, transport.requests("/conversations").size)
+    }
+
+    @Test
+    fun refusalAfterOfflineSubmissionRemainsVisibleUntilDiscarded() = runTest {
+        var online = false
+        val transport = scripted { _, _ ->
+            if (online) FakeTransport.fixture("21_error_invalid_category") else FakeTransport.offline()
+        }
+        val first = makeCenter(transport)
+        assertTrue(first.center.createConversation(draft) is ConversationSubmission.Queued)
+        online = true
+        first.center.networkChanged(true)
+        val center = makeCenter(transport, first.secrets, first.directory).center
+        val failed = center.pendingMessages().single()
+        assertNotNull(failed.failureDetail)
+        assertEquals(draft.body, failed.body)
+        assertFalse(center.hasPending)
+        center.flushOutbox(ignoreSchedule = true)
+        assertEquals(2, transport.requests("/conversations").size)
+        center.discardPending(failed.id)
+        assertTrue(center.pendingMessages().isEmpty())
     }
 
     @Test
@@ -365,6 +498,31 @@ class SupportCenterTest {
         clock.advance(10)
         t.center.refreshState(StateRefreshReason.Manual)
         assertEquals(2, transport.requests("/push-token").size)
+    }
+
+    @Test
+    fun lateRegistrationCannotUndoAnAnnouncementOptOut() = runTest {
+        val releaseRegistration = CompletableDeferred<Unit>()
+        var serverChoice: Boolean? = null
+        val transport = object : HttpTransport {
+            override suspend fun send(request: HttpRequest): HttpResponse {
+                if (request.path.endsWith("/register")) return FakeTransport.fixture("01_register")
+                val enabled = JSONObject(String(request.body!!)).getBoolean("announcements")
+                if (enabled) releaseRegistration.await()
+                serverChoice = enabled
+                return FakeTransport.fixture("13_push_token_put")
+            }
+        }
+        val t = makeCenter(transport)
+        val first = launch(start = CoroutineStart.UNDISPATCHED) {
+            t.center.registerPushToken(Placeholders.fcmToken, announcements = true)
+        }
+        val second = launch(start = CoroutineStart.UNDISPATCHED) { t.center.setAnnouncementPush(false) }
+        releaseRegistration.complete(Unit)
+        first.join()
+        second.join()
+        assertEquals(false, t.storage.load().push?.announcements)
+        assertEquals(false, serverChoice)
     }
 
     @Test
