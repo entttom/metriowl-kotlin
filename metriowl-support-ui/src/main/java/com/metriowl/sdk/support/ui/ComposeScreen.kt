@@ -2,10 +2,12 @@ package com.metriowl.sdk.support.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -25,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.metriowl.sdk.support.ConversationCategory
 import com.metriowl.sdk.support.ConversationSubmission
@@ -47,22 +50,25 @@ internal fun ComposeScreen(prepared: PreparedReport?, onSent: (conversationId: S
 
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(stringResource(R.string.metriowl_what_about), style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (kind in ConversationCategory.allCases) {
                 FilterChip(selected = category == kind.rawValue, onClick = { category = kind.rawValue }, label = { Text(categoryLabel(kind)) })
             }
         }
-        OutlinedTextField(subject, { subject = it.take(SupportCenter.MAX_SUBJECT) }, Modifier.fillMaxWidth(), singleLine = true,
+        OutlinedTextField(subject, { subject = it.limitCodePoints(SupportCenter.MAX_SUBJECT) }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(stringResource(R.string.metriowl_subject_optional)) })
-        OutlinedTextField(body, { body = it.take(SupportCenter.MAX_BODY) }, Modifier.fillMaxWidth(), minLines = 5,
+        OutlinedTextField(body, { body = it.limitCodePoints(SupportCenter.MAX_BODY) }, Modifier.fillMaxWidth(), minLines = 5,
             label = { Text(stringResource(R.string.metriowl_your_message)) }, placeholder = { Text(stringResource(R.string.metriowl_describe_hint)) },
-            supportingText = { Text(stringResource(R.string.metriowl_chars_counter, body.length, SupportCenter.MAX_BODY)) })
+            supportingText = { Text(stringResource(R.string.metriowl_chars_counter, body.codePointCount(0, body.length), SupportCenter.MAX_BODY)) })
         Text(stringResource(R.string.metriowl_pictures), style = MaterialTheme.typography.titleSmall)
         PickedImagesRow(images)
         Text(stringResource(R.string.metriowl_pictures_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().toggleable(value = diagnostics, role = Role.Switch, onValueChange = { diagnostics = it }),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(stringResource(R.string.metriowl_send_diagnostics), Modifier.weight(1f))
-            Switch(diagnostics, { diagnostics = it })
+            Switch(checked = diagnostics, onCheckedChange = null)
         }
         Text(stringResource(R.string.metriowl_diagnostics_footer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         error?.let { Text(errorText(it), color = MaterialTheme.colorScheme.error) }
@@ -84,7 +90,7 @@ internal fun ComposeScreen(prepared: PreparedReport?, onSent: (conversationId: S
                     }
                 }
             },
-            enabled = !sending && body.isNotBlank(),
+            enabled = !sending && hasDraftContent(body, images),
             modifier = Modifier.fillMaxWidth()
         ) { Text(stringResource(R.string.metriowl_send)) }
     }

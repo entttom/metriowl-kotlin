@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -29,14 +30,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,7 +43,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.metriowl.sdk.support.Conversation
 import com.metriowl.sdk.support.SupportCenter
-import androidx.compose.runtime.remember
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.withContext
 
 /** Width from which the list and the open conversation sit side by side. */
 internal val ListDetailBreakpoint = 600.dp
@@ -57,7 +57,7 @@ private const val NEW = "new"
  * "Help & Feedback": the list of conversations and the open conversation. On wide screens (tablets, landscape, unfolded
  * foldables) the list is on the left and the conversation on the right; on narrow ones one of them fills the screen.
  */
-@OptIn(ExperimentalMaterial3Api::class, DelicateCoroutinesApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SupportScreen(onClose: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     val center = SupportCenter.shared
@@ -65,15 +65,27 @@ fun SupportScreen(onClose: (() -> Unit)? = null, modifier: Modifier = Modifier) 
     var conversations by remember { mutableStateOf<List<Conversation>>(emptyList()) }
     var loadFailed by remember { mutableStateOf(false) }
     val prepared = SupportModel.preparedReport
-    val scope = rememberCoroutineScope()
 
-    DisposableEffect(Unit) {
-        // While the screen is open the state is read often (chat polling); when it closes the normal rhythm resumes.
-        scope.launch { runCatching { center.setChatOpen(true) } }
-        onDispose { GlobalScope.launch { runCatching { center.setChatOpen(false) } } }
+    // The screen owns polling, whether embedded directly or opened through the messenger.
+    LaunchedEffect(center) {
+        if (!center.isConfigured) return@LaunchedEffect
+        SupportModel.start()
+        try {
+            center.setChatOpen(true)
+            awaitCancellation()
+        } finally {
+            withContext(NonCancellable) { center.setChatOpen(false) }
+        }
     }
-    LaunchedEffect(SupportModel.revision, SupportModel.state?.unread) {
-        try { conversations = center.conversations(); loadFailed = false } catch (_: Exception) { loadFailed = true }
+    LaunchedEffect(SupportModel.revision, SupportModel.state?.conversations) {
+        try {
+            conversations = center.conversations()
+            loadFailed = false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            loadFailed = true
+        }
     }
     LaunchedEffect(SupportModel.requestedConversationId) {
         SupportModel.requestedConversationId?.let { selected = it; SupportModel.requestedConversationId = null }
@@ -143,8 +155,15 @@ private fun ConversationList(conversations: List<Conversation>, selected: String
         }
         items(pendingNew, key = { "p" + it.id }) { item ->
             ListItem(
-                headlineContent = { Text(item.subject?.takeIf { it.isNotBlank() } ?: item.body, maxLines = 1) },
+                headlineContent = { Text(item.subject?.takeIf { it.isNotBlank() } ?: item.body.ifBlank { stringResource(R.string.metriowl_picture) }, maxLines = 1) },
                 supportingContent = { Text(item.failureDetail ?: stringResource(R.string.metriowl_waiting_send), maxLines = 1) },
+                trailingContent = {
+                    if (item.failureDetail != null) {
+                        IconButton({ SupportCenter.shared.discardPending(item.id) }) {
+                            Icon(Icons.Filled.Delete, stringResource(R.string.metriowl_delete))
+                        }
+                    }
+                },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             )
         }

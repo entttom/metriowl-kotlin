@@ -15,7 +15,7 @@
     <string name="metriowl_crash_title">Die App wurde unerwartet beendet</string>
     <string name="metriowl_delete">Löschen</string>
     <string name="metriowl_describe_hint">Beschreibe, was passiert ist oder was du dir wünschst.</string>
-    <string name="metriowl_diagnostics_footer">Fügt App-Version, Gerätemodell, Systemversion sowie die letzten Ereignisse und Fehler der App hinzu, damit das Team die Ursache schneller findet. Keine Inhalte deines Kontos. Du kannst das ausschalten.</string>
+    <string name="metriowl_diagnostics_footer">Systemdetails, die letzten Ereignisse und Fehler sowie optional der App-Zustand helfen dem Team bei der Fehlersuche. Plattform und App-Version werden auch bei ausgeschalteter Diagnose mitgeschickt.</string>
     <string name="metriowl_did_this_help">Hat das geholfen?</string>
     <string name="metriowl_done">Fertig</string>
     <string name="metriowl_drag_hint">Ziehe über alles, was du nicht teilen möchtest, etwa Namen oder Zahlen. Geschwärzte Bereiche werden vor dem Senden aus dem Bild entfernt.</string>

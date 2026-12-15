@@ -104,7 +104,7 @@ first one in its own manifest:
   transferred. Copy `metriowl_backup_rules.xml` / `metriowl_data_extraction_rules.xml` (shipped in `metriowl-support`) into
   your manifest as a second line of defence.
 * Photos are re-encoded before upload: no EXIF/GPS, at most 2048 px, covered areas burnt into the pixels.
-* Diagnostics (app version, session, optional app state from `setAppStateProvider`) are sent only when the user agrees.
+* Support always includes platform and app version. The session ID and optional app state from `setAppStateProvider` are sent only with diagnostics consent.
 * The only background request is the state read after a push; nothing is polled in the background.
 
 ## Try it

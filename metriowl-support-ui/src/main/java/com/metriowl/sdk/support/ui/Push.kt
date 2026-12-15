@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -234,15 +236,18 @@ internal fun PushSettingsSection() {
             Text(stringResource(R.string.metriowl_notifications_denied_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = { PushPermissionModel.openSystemSettings(context) }) { Text(stringResource(R.string.metriowl_open_settings)) }
         }
-        PushStatus.Authorized -> Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        PushStatus.Authorized -> Row(
+            Modifier.fillMaxWidth().toggleable(value = announcementPush, role = Role.Switch, onValueChange = { enabled ->
+                announcementPush = enabled
+                PushPermissionModel.preferences(context).edit().putBoolean("announcement_push", enabled).apply()
+                scope.launch { runCatching { SupportCenter.shared.setAnnouncementPush(enabled) } }
+            }).padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Icon(Icons.Filled.Campaign, null, Modifier.size(20.dp))
             Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.metriowl_also_news), Modifier.weight(1f))
-            Switch(checked = announcementPush, onCheckedChange = {
-                announcementPush = it
-                PushPermissionModel.preferences(context).edit().putBoolean("announcement_push", it).apply()
-                scope.launch { runCatching { SupportCenter.shared.setAnnouncementPush(it) } }
-            })
+            Switch(checked = announcementPush, onCheckedChange = null)
         }
     }
     MetriOwlPushPrompt(visible = showPrompt, onFinished = { showPrompt = false })
