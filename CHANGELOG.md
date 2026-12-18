@@ -1,3 +1,8 @@
+## 0.3.0
+
+* `InitOptions(sendsInstallationId = false)` sends events without `installation_id` (MetriOwl then counts sessions
+  instead of installations), as in the Swift SDK; the default stays `true`. Support keeps using the installation id
+
 ## 0.2.0
 
 * Users can turn off shake-to-report: `SupportScreen` shows a "Shake to report a problem" switch when the app uses `MessengerOptions(shakeToReport = true)` and the team allows it; `MetriOwlShakeToggle` and `MetriOwlShakeSetting` put the same choice into your own settings

@@ -3,6 +3,7 @@ package com.metriowl.sdk
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -29,7 +30,7 @@ class MetriOwlClientTest {
         assertEquals("A-SH-KEY", call.headers["App-Key"])
         assertEquals("application/json", call.headers["Content-Type"])
         assertEquals("Android/16 de", call.headers["User-Agent"])
-        assertEquals("metriowl-kotlin@0.2.0", event.getJSONObject("systemProps").getString("sdkVersion"))
+        assertEquals("metriowl-kotlin@0.3.0", event.getJSONObject("systemProps").getString("sdkVersion"))
     }
 
     @Test
@@ -39,6 +40,21 @@ class MetriOwlClientTest {
         client.trackEvent("hello", mapOf("installation_id" to "mine-123456"))
         client.flushNow()
         assertEquals("mine-123456", JSONArray(poster.calls.single().body).getJSONObject(0).getJSONObject("props").getString("installation_id"))
+    }
+
+    @Test
+    fun withoutAnInstallationIdEventsAreAnonymous() {
+        val poster = FakePoster.status(200)
+        val client = client(poster, installationId = null)
+        client.trackEvent("hello", emptyMap())
+        client.flushNow()
+        assertFalse(JSONArray(poster.calls.single().body).getJSONObject(0).getJSONObject("props").has("installation_id"))
+    }
+
+    @Test
+    fun installationIdIsSentUnlessTurnedOff() {
+        assertTrue(InitOptions(host = "https://x.example").sendsInstallationId)
+        assertFalse(InitOptions(host = "https://x.example", sendsInstallationId = false).sendsInstallationId)
     }
 
     @Test

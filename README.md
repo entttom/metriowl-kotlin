@@ -17,9 +17,9 @@ dependencyResolutionManagement { repositories { google(); mavenCentral(); maven 
 
 // app/build.gradle
 dependencies {
-    implementation 'com.github.entttom.metriowl-kotlin:metriowl:0.2.0'             // analytics only
-    implementation 'com.github.entttom.metriowl-kotlin:metriowl-support:0.2.0'     // + support client
-    implementation 'com.github.entttom.metriowl-kotlin:metriowl-support-ui:0.2.0'  // + Compose UI
+    implementation 'com.github.entttom.metriowl-kotlin:metriowl:0.3.0'             // analytics only
+    implementation 'com.github.entttom.metriowl-kotlin:metriowl-support:0.3.0'     // + support client
+    implementation 'com.github.entttom.metriowl-kotlin:metriowl-support-ui:0.3.0'  // + Compose UI
 }
 ```
 
@@ -41,7 +41,8 @@ MetriOwl.instance.trackError(exception)
 
 Events are sent in batches (at most 25 per request); 5xx and network errors are retried, 4xx are not. A session ends after one
 hour. The installation ID is stored exactly where the Aptabase SDK keeps it, so an app that switches from Aptabase keeps its
-installations.
+installations. Every event carries it as `installation_id`; `InitOptions(host = ..., sendsInstallationId = false)` sends
+events without it, and MetriOwl then counts sessions instead of installations.
 
 ## Support client
 

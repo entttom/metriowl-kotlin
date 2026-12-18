@@ -96,7 +96,8 @@ class MetriOwl private constructor() {
             locale = env.locale
         )
         val interval = options?.flushIntervalMillis ?: if (env.isDebug) 2_000L else 60_000L
-        val client = MetriOwlClient(appKey, trimmed, env, interval, installationId, markerFile = markerFile)
+        val eventInstallationId = installationId.takeIf { options?.sendsInstallationId != false }
+        val client = MetriOwlClient(appKey, trimmed, env, interval, eventInstallationId, markerFile = markerFile)
         clientRef.getAndSet(client)?.shutdown()
         configurationRef.set(configuration)
         observeLifecycle(app)
